@@ -1,6 +1,6 @@
 # Chat Vault
 
-Search, filter, and rediscover archived AI conversations with fast full-text search, tags/topics, saved searches, and analytics.
+A personal chat memory vault: import ChatGPT data and rediscover AI conversations with tags, saved searches, and dashboard insights.
 
 <img width="520" height="665" alt="image" src="https://github.com/user-attachments/assets/e942c1cb-4de5-4922-bb88-bf2849d30b4c" />
 
@@ -8,7 +8,7 @@ Search, filter, and rediscover archived AI conversations with fast full-text sea
 
 - Imports conversation history from JSON payloads or ChatGPT-style exports
 - Supports one-click "Sync from GPT" ZIP import flow
-- Includes bookmarklet-based "sync current chat page" capture flow
+- Includes bookmarklet-based incremental sync (new/updated chats only)
 - Supports fast search with filters (`query`, `tag`, `topic`)
 - Stores saved searches per user
 - Tracks no-result searches and daily search activity
@@ -116,16 +116,29 @@ ChatGPT export support:
 
 Bookmarklet capture support:
 
-- Click `Copy Sync Bookmarklet` in the Import panel
+- Click `Copy Incremental Sync Bookmarklet` in the Import panel
 - Save the copied code as a browser bookmark
-- Open a ChatGPT conversation page and click that bookmark
-- Chat Vault opens `/capture` and pushes the current visible conversation into your vault
+- Open ChatGPT and click that bookmark
+- The bookmarklet reads ChatGPT conversation metadata, fetches only chats updated since the last bookmarklet sync, and posts them to `/capture`
+- Sync cursor is stored in ChatGPT browser local storage (`chatvault.gpt.lastSyncUnix`)
+
+Chrome extension sync support:
+
+- Load the unpacked extension from `extensions/chrome-chatgpt-sync`
+- Open a ChatGPT tab, click the extension, and run `Sync changed chats`
+- The extension stores its sync cursor in Chrome extension storage and posts batch payloads to `/api/capture`
+- If ChatGPT blocks detail payloads, the extension can page-walk visible sidebar chats and scrape the loaded conversation DOM
+- Desktop Chrome/Chromium only; Chrome on iOS and Android does not support this extension workflow
 
 ## Notes
 
 - This is a pragmatic POC focused on speed of iteration.
 - Search provider is runtime-configurable with env vars.
 - Typesense is optional; app falls back to local provider when unavailable.
+- Keyboard shortcuts:
+  - `/` focus search input
+  - `[` previous results page
+  - `]` next results page
 
 ## Release Checklist
 
