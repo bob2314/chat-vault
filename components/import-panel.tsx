@@ -49,6 +49,20 @@ export function ImportPanel() {
             }
             return "";
           };
+          const timestampToUnix = (value) => {
+            if (typeof value === "number" && Number.isFinite(value)) {
+              return value > 100000000000 ? Math.floor(value / 1000) : Math.floor(value);
+            }
+            if (typeof value === "string" && value.trim()) {
+              const numeric = Number(value);
+              if (Number.isFinite(numeric)) {
+                return numeric > 100000000000 ? Math.floor(numeric / 1000) : Math.floor(numeric);
+              }
+              const parsed = Date.parse(value);
+              return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0;
+            }
+            return 0;
+          };
           const extractVisibleMessagesFromDom = () => {
             const nodes = Array.from(document.querySelectorAll("[data-message-author-role]"));
             return nodes
@@ -65,6 +79,7 @@ export function ImportPanel() {
             const pageSize = 100;
             let offset = 0;
             const summaries = [];
+            let listEndpoint = "backend-api/conversations";
             while (true) {
               const response = await fetch(window.location.origin + "/backend-api/conversations?offset=" + offset + "&limit=" + pageSize, {
                 credentials: "include"
@@ -75,6 +90,10 @@ export function ImportPanel() {
               const data = await response.json();
               const items = Array.isArray(data?.items)
                 ? data.items
+                : Array.isArray(data?.conversations)
+                  ? data.conversations
+                  : Array.isArray(data?.data)
+                    ? data.data
                 : Array.isArray(data)
                   ? data
                   : [];
@@ -83,7 +102,28 @@ export function ImportPanel() {
               if (items.length < pageSize) break;
               offset += pageSize;
             }
-            return summaries;
+            if (summaries.length === 0) {
+              const response = await fetch(window.location.origin + "/backend-api/conversations?limit=" + pageSize, {
+                credentials: "include"
+              });
+              if (response.ok) {
+                const data = await response.json();
+                const items = Array.isArray(data?.items)
+                  ? data.items
+                  : Array.isArray(data?.conversations)
+                    ? data.conversations
+                    : Array.isArray(data?.data)
+                      ? data.data
+                      : Array.isArray(data)
+                        ? data
+                        : [];
+                if (items.length > 0) {
+                  listEndpoint = "backend-api/conversations?limit";
+                  summaries.push(...items);
+                }
+              }
+            }
+            return { summaries, listEndpoint };
           };
 
           const fetchConversation = async (id) => {
@@ -94,9 +134,10 @@ export function ImportPanel() {
             return response.json();
           };
 
-          const summaries = await listAllConversations();
+          const listResult = await listAllConversations();
+          const summaries = listResult.summaries;
           const incrementalCandidates = summaries.filter((item) => {
-            const updated = Number(item?.update_time || item?.updated_at || 0);
+            const updated = timestampToUnix(item?.update_time || item?.updated_at);
             return updated > lastSyncUnix;
           });
           const changedSummaries = [...incrementalCandidates];
@@ -115,14 +156,39 @@ export function ImportPanel() {
 
           const normalizedConversations = [];
           let maxUpdatedUnix = lastSyncUnix;
+          let detailFetchSuccessCount = 0;
+          let detailFetchFailedCount = 0;
+          let noMessageCount = 0;
+          let unimportedChangedCount = 0;
+          let earliestUnimportedUpdatedUnix = 0;
+
+          const rememberUnimportedCandidate = (summary) => {
+            const updated = timestampToUnix(summary?.update_time || summary?.updated_at);
+            unimportedChangedCount += 1;
+            if (updated > lastSyncUnix && (!earliestUnimportedUpdatedUnix || updated < earliestUnimportedUpdatedUnix)) {
+              earliestUnimportedUpdatedUnix = updated;
+            }
+          };
 
           for (const summary of changedSummaries) {
             const id = summary?.id;
-            if (!id) continue;
+            if (!id) {
+              rememberUnimportedCandidate(summary);
+              continue;
+            }
             const detail = await fetchConversation(id);
+            if (detail && typeof detail === "object") {
+              detailFetchSuccessCount += 1;
+            } else {
+              detailFetchFailedCount += 1;
+            }
             const isCurrentConversation = currentConversationId === id;
             const fallbackDomMessages = isCurrentConversation ? extractVisibleMessagesFromDom() : [];
-            if ((!detail || typeof detail !== "object") && fallbackDomMessages.length === 0) continue;
+            if ((!detail || typeof detail !== "object") && fallbackDomMessages.length === 0) {
+              noMessageCount += 1;
+              rememberUnimportedCandidate(summary);
+              continue;
+            }
 
             const mapping = detail?.mapping && typeof detail.mapping === "object" ? detail.mapping : {};
             const mappedMessages = Object.values(mapping)
@@ -144,10 +210,14 @@ export function ImportPanel() {
               .filter((message) => message.content.length > 0);
             const messages = mappedMessages.length > 0 ? mappedMessages : fallbackDomMessages;
 
-            if (!messages.length) continue;
+            if (!messages.length) {
+              noMessageCount += 1;
+              rememberUnimportedCandidate(summary);
+              continue;
+            }
 
-            const createdUnix = Number(summary?.create_time || detail?.create_time || 0);
-            const updatedUnix = Number(summary?.update_time || detail?.update_time || createdUnix || 0);
+            const createdUnix = timestampToUnix(summary?.create_time || detail?.create_time);
+            const updatedUnix = timestampToUnix(summary?.update_time || summary?.updated_at || detail?.update_time || detail?.updated_at) || createdUnix;
             if (updatedUnix > maxUpdatedUnix) maxUpdatedUnix = updatedUnix;
 
             normalizedConversations.push({
@@ -171,7 +241,11 @@ export function ImportPanel() {
             if (!max) return item.updated_at;
             return item.updated_at > max ? item.updated_at : max;
           }, null);
-          const finalMaxUpdatedUnix = maxUpdatedIso ? Math.floor(new Date(maxUpdatedIso).getTime() / 1000) : lastSyncUnix;
+          const importedMaxUpdatedUnix = maxUpdatedIso ? Math.floor(new Date(maxUpdatedIso).getTime() / 1000) : lastSyncUnix;
+          const finalMaxUpdatedUnix =
+            earliestUnimportedUpdatedUnix > lastSyncUnix
+              ? Math.min(importedMaxUpdatedUnix, earliestUnimportedUpdatedUnix - 1)
+              : importedMaxUpdatedUnix;
           const payload = {
             source: "chatvault-bookmarklet",
             payload: {
@@ -184,9 +258,15 @@ export function ImportPanel() {
               sync_summary: {
                 last_sync_unix: lastSyncUnix,
                 total_summaries_seen: summaries.length,
+                list_endpoint: listResult.listEndpoint,
                 changed_summary_count: incrementalCandidates.length,
                 sent_conversation_count: normalizedConversations.length,
-                current_conversation_fallback: usedCurrentConversationFallback
+                current_conversation_fallback: usedCurrentConversationFallback,
+                detail_fetch_success_count: detailFetchSuccessCount,
+                detail_fetch_failed_count: detailFetchFailedCount,
+                no_message_count: noMessageCount,
+                unimported_changed_count: unimportedChangedCount,
+                cursor_capped_by_unimported: earliestUnimportedUpdatedUnix > lastSyncUnix
               }
             }
           };

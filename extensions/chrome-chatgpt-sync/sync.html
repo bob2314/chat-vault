@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat Vault GPT Sync</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body class="sync-page">
+    <main>
+      <header>
+        <p class="eyebrow">Chat Vault</p>
+        <h1>Persistent GPT Sync</h1>
+      </header>
+
+      <label for="vaultOrigin">Chat Vault origin</label>
+      <div class="origin-row">
+        <input id="vaultOrigin" type="url" spellcheck="false" />
+        <button id="saveOrigin" type="button">Save</button>
+      </div>
+
+      <div class="actions">
+        <button id="syncChanged" class="primary" type="button">Sync changed chats</button>
+        <button id="resetCursor" type="button">Reset sync cursor</button>
+      </div>
+
+      <section aria-live="polite">
+        <p id="status" class="status">Open ChatGPT in another tab, then sync.</p>
+        <pre id="summary" class="summary"></pre>
+      </section>
+
+      <p class="note">
+        Keep this page open while syncing. You can switch tabs, but do not manually navigate the ChatGPT tab being used for import.
+      </p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

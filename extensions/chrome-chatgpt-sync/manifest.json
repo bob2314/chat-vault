@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Chat Vault GPT Sync",
+  "version": "0.1.4",
+  "description": "Sync ChatGPT conversations into Chat Vault.",
+  "permissions": ["activeTab", "storage", "tabs"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://thechatvault.com/*",
+    "https://*.thechatvault.com/*",
+    "https://chatvault.app/*",
+    "https://*.vercel.app/*"
+  ],
+  "action": {
+    "default_title": "Chat Vault GPT Sync",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+      "js": ["content-script.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

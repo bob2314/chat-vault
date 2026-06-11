@@ -122,6 +122,14 @@ Bookmarklet capture support:
 - The bookmarklet reads ChatGPT conversation metadata, fetches only chats updated since the last bookmarklet sync, and posts them to `/capture`
 - Sync cursor is stored in ChatGPT browser local storage (`chatvault.gpt.lastSyncUnix`)
 
+Chrome extension sync support:
+
+- Load the unpacked extension from `extensions/chrome-chatgpt-sync`
+- Open a ChatGPT tab, click the extension, and run `Sync changed chats`
+- The extension stores its sync cursor in Chrome extension storage and posts batch payloads to `/api/capture`
+- If ChatGPT blocks detail payloads, the extension can page-walk visible sidebar chats and scrape the loaded conversation DOM
+- Desktop Chrome/Chromium only; Chrome on iOS and Android does not support this extension workflow
+
 ## Notes
 
 - This is a pragmatic POC focused on speed of iteration.

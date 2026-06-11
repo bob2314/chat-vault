@@ -14,9 +14,15 @@ type CaptureMessage = {
     sync_summary?: {
       last_sync_unix?: number;
       total_summaries_seen?: number;
+      list_endpoint?: string;
       changed_summary_count?: number;
       sent_conversation_count?: number;
       current_conversation_fallback?: boolean;
+      detail_fetch_success_count?: number;
+      detail_fetch_failed_count?: number;
+      no_message_count?: number;
+      unimported_changed_count?: number;
+      cursor_capped_by_unimported?: boolean;
     };
     conversation?: {
       external_id?: string;
@@ -92,8 +98,8 @@ export default function CapturePage() {
       const firstTitle = conversations[0]?.title || "Untitled conversation";
       const syncSummary = payload.sync_summary;
       const syncDetail = syncSummary
-        ? `Seen: ${syncSummary.total_summaries_seen ?? "unknown"}, changed since cursor: ${syncSummary.changed_summary_count ?? "unknown"}, sent: ${syncSummary.sent_conversation_count ?? conversationCount}${syncSummary.current_conversation_fallback ? " (current-chat fallback)" : ""}.`
-        : null;
+        ? `Seen: ${syncSummary.total_summaries_seen ?? "unknown"}, changed since cursor: ${syncSummary.changed_summary_count ?? "unknown"}, sent: ${syncSummary.sent_conversation_count ?? conversationCount}, list: ${syncSummary.list_endpoint ?? "unknown"}, detail ok: ${syncSummary.detail_fetch_success_count ?? "unknown"}, detail failed: ${syncSummary.detail_fetch_failed_count ?? "unknown"}, no messages: ${syncSummary.no_message_count ?? 0}, unimported: ${syncSummary.unimported_changed_count ?? 0}${syncSummary.cursor_capped_by_unimported ? " (cursor held back)" : ""}${syncSummary.current_conversation_fallback ? " (current-chat fallback)" : ""}.`
+        : `No sync summary received. This usually means the browser bookmark still has an older Chat Vault bookmarklet; recopy it from Import chats. Parser: ${payload.parser_version || "unknown"}.`;
       setStatus("processing");
       setStatusLine(`Status: Payload received (${conversationCount} conversation${conversationCount === 1 ? "" : "s"}, ${messageCount} messages).`);
       setCaptureSummary(`${firstTitle} · ${conversationCount} conversation${conversationCount === 1 ? "" : "s"} · ${messageCount} messages${syncDetail ? ` · ${syncDetail}` : ""}`);

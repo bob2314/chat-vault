@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat Vault GPT Sync</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Chat Vault</p>
+        <h1>GPT Sync</h1>
+      </header>
+
+      <label for="vaultOrigin">Chat Vault origin</label>
+      <div class="origin-row">
+        <input id="vaultOrigin" type="url" spellcheck="false" />
+        <button id="saveOrigin" type="button">Save</button>
+      </div>
+
+      <div class="actions">
+        <button id="syncChanged" class="primary" type="button">Sync changed chats</button>
+        <button id="openSyncPage" type="button">Open persistent sync page</button>
+        <button id="resetCursor" type="button">Reset sync cursor</button>
+      </div>
+
+      <section aria-live="polite">
+        <p id="status" class="status">Open ChatGPT, then sync.</p>
+        <pre id="summary" class="summary"></pre>
+      </section>
+
+      <p class="note">
+        Desktop Chrome only. Mobile Chrome does not support this extension flow.
+      </p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

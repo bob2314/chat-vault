@@ -6,9 +6,9 @@
     "node": "20.x"
   },
   "scripts": {
-    "dev": "next dev -p 4000",
+    "dev": "next dev -p 5000",
     "build": "next build",
-    "start": "next start -p 4000",
+    "start": "next start -p 5000",
     "lint": "next lint",
     "preflight": "node scripts/preflight.mjs",
     "up": "node scripts/up.mjs",

@@ -11,29 +11,90 @@ const messageSchema = z.object({
   created_at: z.string().nullable().optional()
 });
 
+const conversationSchema = z.object({
+  external_id: z.string().optional(),
+  title: z.string().nullish(),
+  source_url: z.string().url().optional(),
+  updated_at: z.string().nullish(),
+  created_at: z.string().nullish(),
+  messages: z.array(messageSchema).min(1)
+});
+
 const captureSchema = z.object({
   source: z.enum(["chatgpt-bookmarklet", "chatgpt-extension"]),
   source_url: z.string().url().optional(),
   captured_at: z.string(),
   parser_version: z.string().default("bookmarklet-v1"),
-  conversation: z.object({
-    external_id: z.string().optional(),
-    title: z.string().optional(),
-    updated_at: z.string().optional(),
-    created_at: z.string().optional(),
-    messages: z.array(messageSchema).min(1)
-  }).optional(),
-  conversations: z.array(
-    z.object({
-      external_id: z.string().optional(),
-      title: z.string().optional(),
-      source_url: z.string().url().optional(),
-      updated_at: z.string().optional(),
-      created_at: z.string().optional(),
-      messages: z.array(messageSchema).min(1)
-    })
-  ).optional()
+  conversation: conversationSchema.optional(),
+  conversations: z.array(conversationSchema).optional()
 });
+
+function normalizeRole(value: unknown): "user" | "assistant" | "system" {
+  return value === "assistant" || value === "system" ? value : "user";
+}
+
+function normalizeMessages(messages: unknown) {
+  if (!Array.isArray(messages)) return [];
+  return messages
+    .map((message) => {
+      if (!message || typeof message !== "object") return null;
+      const record = message as Record<string, unknown>;
+      const content = String(record.content ?? "").trim();
+      if (!content) return null;
+      return {
+        ...(typeof record.external_id === "string" ? { external_id: record.external_id } : {}),
+        role: normalizeRole(record.role),
+        content,
+        ...(record.created_at === null || typeof record.created_at === "string"
+          ? { created_at: record.created_at as string | null }
+          : {})
+      };
+    })
+    .filter((message): message is z.infer<typeof messageSchema> => Boolean(message));
+}
+
+function normalizeConversation(conversation: unknown) {
+  if (!conversation || typeof conversation !== "object") return null;
+  const record = conversation as Record<string, unknown>;
+  const messages = normalizeMessages(record.messages);
+  if (!messages.length) return null;
+
+  let sourceUrl: string | undefined;
+  if (typeof record.source_url === "string" && record.source_url.trim()) {
+    try {
+      sourceUrl = new URL(record.source_url).toString();
+    } catch {
+      sourceUrl = undefined;
+    }
+  }
+
+  return {
+    ...(typeof record.external_id === "string" ? { external_id: record.external_id } : {}),
+    ...(typeof record.title === "string" ? { title: record.title } : {}),
+    ...(sourceUrl ? { source_url: sourceUrl } : {}),
+    ...(typeof record.created_at === "string" ? { created_at: record.created_at } : {}),
+    ...(typeof record.updated_at === "string" ? { updated_at: record.updated_at } : {}),
+    messages
+  };
+}
+
+function preprocessCapturePayload(raw: unknown) {
+  if (!raw || typeof raw !== "object") return raw;
+  const input = raw as Record<string, unknown>;
+  const conversations = Array.isArray(input.conversations)
+    ? input.conversations.map(normalizeConversation).filter(Boolean)
+    : undefined;
+  const conversation = normalizeConversation(input.conversation);
+
+  return {
+    source: input.source,
+    ...(typeof input.source_url === "string" ? { source_url: input.source_url } : {}),
+    captured_at: input.captured_at,
+    ...(typeof input.parser_version === "string" ? { parser_version: input.parser_version } : {}),
+    ...(conversation ? { conversation } : {}),
+    ...(conversations?.length ? { conversations } : {})
+  };
+}
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
@@ -43,7 +104,7 @@ export async function POST(request: Request) {
   let rawPayload: unknown = null;
   try {
     rawPayload = await request.json();
-    const parsed = captureSchema.parse(rawPayload);
+    const parsed = captureSchema.parse(preprocessCapturePayload(rawPayload));
     const conversations = parsed.conversations?.length ? parsed.conversations : parsed.conversation ? [parsed.conversation] : [];
     if (conversations.length === 0) {
       throw new Error("Capture payload must include at least one conversation.");
